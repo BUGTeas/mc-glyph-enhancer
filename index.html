@@ -88,7 +88,7 @@
 	font: '$px _your_loaded_font_file_ttf, sans-serif',// '$' (the buffer size) can be replaced with others, make smaller when too many highlighted char
 	adjust: (char, buffer, textMetrics) => ({
 		baseline: buffer / 8,// Font default: textMetrics.fontBoundingBoxDescent || 0,
-		spacing: buffer / -8// For monospace: textMetrics.width &gt; buffer / 2 ? 0 : buffer / -16
+		spacing: buffer / -8// For monospace: (textMetrics.width &gt; buffer / 2 ? buffer : buffer * 7 / 16) - textMetrics.width
 	}),
 	list: [-1, ...Array(256).keys()].filter(i =&gt; (i &lt; 0xd8 || 0xf8 &lt; i)),// xx&lt;0 ? default8 : glyph_xx
 
@@ -124,27 +124,28 @@ import {zip,dl} from './petit/zip.mjs';
 let getAdjust;
 const
 d8=`ÀÁÂÈÊËÍÓÔÕÚßãõğİıŒœŞşŴŵžȇ§©      !"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_\`abcdefghijklmnopqrstuvwxyz{|}~⌂ÇüéâäàåçêëèïîìÄÅÉæÆôöòûùÿÖÜø£Ø×ƒáíóúñÑªº¿®¬½¼¡«»░▒▓│┤╡╢╖╕╣║╗╝╜╛┐└┴┬├─┼╞╟╚╔╩╦╠═╬╧╨╤╥╙╘╒╓╫╪┘┌█▄▌▐▀αβΓπΣσμτΦΘΩδ∞∅∈∩≡±≥≤⌠⌡÷≈°∙·√ⁿ²■ `,
-ctx=document.querySelector('canvas').getContext('2d'),
-bufferCtx=new OffscreenCanvas(1,1).getContext('2d'),
+ctx=document.querySelector('canvas').getContext('2d', { willReadFrequently: true }),
+bufferCtx=new OffscreenCanvas(1,1).getContext('2d', { willReadFrequently: true }),
 cfgget=_=>{try{return Function(`return(${ta.value});`)()}catch(e){console.warn(e)}},
 cfgset=(ctx,bufferCtx,cfg,dbg)=>(
 	ctx.canvas.width = ctx.canvas.height = cfg.img * 16,
+	ctx.imageSmoothingQuality = bufferCtx.imageSmoothingQuality = "high",
 	ctx.imageSmoothingEnabled = ctx.mozImageSmoothingEnabled = ctx.webkitImageSmoothingEnabled = ctx.msImageSmoothingEnabled = cfg.buffer >= 0,
+	ctx.fillStyle = dbg ? '#0ff' : '#ffffff01',
 	bufferCtx.canvas.width = bufferCtx.canvas.height = cfg.buffer == 0 ? cfg.img : Math.abs(cfg.buffer),
 	bufferCtx.fillStyle = '#fff',
-	bufferCtx.font = ctx.font = cfg.font.startsWith('$') ? bufferCtx.canvas.width + cfg.font.substring(1) : cfg.font
+	bufferCtx.font = cfg.font.startsWith('$') ? bufferCtx.canvas.width + cfg.font.substring(1) : cfg.font,
+	bufferCtx.textRendering = 'geometricPrecision'
 ),
-draw=(ctx,bufferCtx,p,alwaysScaling,dbg)=>(
+draw=(ctx,bufferCtx,p,dbg)=>(
 	ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height),
 	[...Array(256)].forEach((
-		scaled = alwaysScaling,
-		i,s,m, w,h, spacing, baseline, left, top,
+		finalWidth, i,s,m, w,h, spacing, baseline, left, top,
 		bufW = bufferCtx.canvas.width,
 		imgW = ctx.canvas.width / 16
 	) => (
 		bufferCtx.setTransform(1,0,0,1,0,0),
 		bufferCtx.clearRect(0, 0, bufW, bufW),
-		ctx.fillStyle = dbg ? '#0ff' : '#ffffff01',
 		s = p<0 ? d8[i] : String.fromCodePoint(p<<8|i),
 		m = bufferCtx.measureText(s),
 		{ spacing, baseline } = getAdjust(s, bufW, m),
@@ -153,20 +154,19 @@ draw=(ctx,bufferCtx,p,alwaysScaling,dbg)=>(
 		// Change scale if width overflows
 		bufW < w && (
 			bufferCtx.scale(bufW / (w+1), 1),
-			scaled = true,
 			dbg && ctx.fillRect(i%16 * imgW, (i/16|0) * imgW, imgW, 1)
 		),
 		// Left margin
+		h = Math.round(m.width + spacing),
 		left = Math.max(m.actualBoundingBoxLeft, Math.min(
-				(bufW < (m.width + spacing) ? bufW - m.width : spacing) / 2,
-				spacing + (m.width - m.actualBoundingBoxRight),
-				bufW - m.actualBoundingBoxRight)),
+				(bufW < h ? bufW - m.width : spacing) / 2,
+				Math.min(h, bufW) - m.actualBoundingBoxRight)),
+		finalWidth = Math.min(Math.max(h, left + m.actualBoundingBoxRight), bufW),
 		// Margin holders
-		(left > m.actualBoundingBoxLeft || w == 0 && (m.width + spacing) > 1) && ctx.fillRect(
-			i%16 * imgW, (i/16|0) * imgW, 1, dbg ? imgW / 2 : 1),
-		bufW > (left + m.actualBoundingBoxRight) && (m.width + spacing) > (left + m.actualBoundingBoxRight) && ctx.fillRect(
-			i%16 * imgW + Math.min((m.width + spacing) * (imgW / bufW) | 0, imgW),
-			(i/16|0) * imgW, -1, dbg ? imgW : 1),
+		finalWidth > 1 && (left > m.actualBoundingBoxLeft || w == 0) && ctx.fillRect(
+			i%16*imgW, (i/16|0)*imgW, 1, dbg?imgW/2:1),
+		Math.min(h, bufW) >= Math.max(1, left + m.actualBoundingBoxRight) && ctx.fillRect(
+			i%16*imgW + (finalWidth * imgW / bufW | 0), (i/16|0)*imgW, -1, dbg?imgW:1),
 		// Content height
 		h = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent,
 		// Overflow above the baseline
@@ -189,7 +189,6 @@ draw=(ctx,bufferCtx,p,alwaysScaling,dbg)=>(
 				bufferCtx.fillStyle = '#eb0'
 			),
 			bufferCtx.scale(1, top),
-			scaled = true,
 			top = m.actualBoundingBoxAscent
 		) : (
 			top = (baseline < m.actualBoundingBoxDescent ? (
@@ -201,7 +200,6 @@ draw=(ctx,bufferCtx,p,alwaysScaling,dbg)=>(
 				// Scalling
 				top = (top + baseline) / (top + m.actualBoundingBoxDescent),
 				bufferCtx.scale(1, top),
-				scaled = true,
 				// Highlight in preview
 				dbg && (
 					dbg = bufferCtx.fillStyle,
@@ -209,16 +207,12 @@ draw=(ctx,bufferCtx,p,alwaysScaling,dbg)=>(
 				),
 				// Return Y coordinate for rendering
 				bufW / top - m.actualBoundingBoxDescent
-			) : bufW - baseline) | 0
+			) : bufW - baseline)
 		),
 		// Render text
-		scaled ? (
-			bufferCtx.fillText(s, left, top),
-			ctx.drawImage(bufferCtx.canvas, i%16 * imgW, (i/16|0) * imgW, imgW, imgW)
-		) : (
-			ctx.fillStyle = '#fff',
-			ctx.fillText(s, i%16 * imgW + left, (i/16|0) * imgW + top)
-		),
+		bufferCtx.fillText(s, left, top),
+		ctx.drawImage(bufferCtx.canvas, 0, 0, finalWidth, bufW,
+			i%16*imgW, (i/16|0)*imgW, finalWidth * imgW / bufW | 0, imgW),
 		// Restore preview color
 		dbg && (
 			bufferCtx.fillStyle = dbg
@@ -245,10 +239,10 @@ main=async w=>(w=cfgget())&&(
 					self.getAdjust=${getAdjust};
 					self.d8=${JSON.stringify(d8)};self.draw=${draw};self.i2p=${i2p};self.fload=${fload};await Promise.all(w.flist.map(x=>fload(x,self)));
 					(${cfgset})(
-						self.ctx=new OffscreenCanvas(1,1).getContext('2d'),
-						self.bufferCtx=new OffscreenCanvas(1,1).getContext('2d'),
+						self.ctx=new OffscreenCanvas(1,1).getContext('2d', { willReadFrequently: true }),
+						self.bufferCtx=new OffscreenCanvas(1,1).getContext('2d', { willReadFrequently: true }),
 						w.cfg);
-					onmessage=async m=>postMessage(await Promise.all(m.data.map(async x=>(draw(ctx,bufferCtx,x,w.cfg.buffer!=0),x={name:i2p(x)},postMessage(x),x.buffer=await ctx.canvas.convertToBlob(),x))));
+					onmessage=async m=>postMessage(await Promise.all(m.data.map(async x=>(draw(ctx,bufferCtx,x),x={name:i2p(x)},postMessage(x),x.buffer=await ctx.canvas.convertToBlob(),x))));
 					postMessage(0);
 				`})
 			)),
@@ -262,7 +256,7 @@ main=async w=>(w=cfgget())&&(
 	):(
 		cfgset(ctx,bufferCtx,w.cfg),
 		w.files=await Promise.all(w.cfg.list.map((x,i)=>new Promise(f=>setTimeout(async _=>(
-			draw(ctx,bufferCtx,x,w.cfg.buffer!=0),x={name:i2p(x)},w.prg.value=i+1,w.log.textContent=`${pcent(w.prg)}% ${x.name}`,
+			draw(ctx,bufferCtx,x),x={name:i2p(x)},w.prg.value=i+1,w.log.textContent=`${pcent(w.prg)}% ${x.name}`,
 			x.buffer=await new Promise(f=>ctx.canvas.toBlob(f)),f(x)
 		)))))
 	),
@@ -303,7 +297,7 @@ TA.editor(ta);
 ta.oninput=_=>(_=cfgget())&&(
 	getAdjust = _.adjust,
 	cfgset(ctx,bufferCtx,_,true),
-	draw(ctx,bufferCtx,_.preview,_.buffer!=0,true)
+	draw(ctx,bufferCtx,_.preview,true)
 );
 (file.onchange=async _=>(
 	file.files[0]&&(_=new File([file.files[0]],'_'+file.files[0].name.replace(/\W/g,'_')),flist.push(_),await fload(_),ta.value=ta.value.replace(/_\w+/,_.name),flog.textContent=`loaded_fonts:${flist.map(x=>'\n\t'+x.name).join('')}`),
