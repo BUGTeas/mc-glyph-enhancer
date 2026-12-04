@@ -21,15 +21,16 @@
 		font-family: monospace;
 	}
 
-	canvas {
-		min-width: 16px;
-		max-width: 100%;
-		background: #653f 0 0/12.5% url("data:image/svg+xml,%3Csvg viewBox='0 0 2 2' xmlns='http://www.w3.org/2000/svg'%3E%3Cpolygon points='0,0 1,0 1,2 2,2 2,1 0,1' fill='%23254f'/%3E%3C/svg%3E");
-		transition: min-width .2s;
+	.preview {
+		overflow: auto;
 	}
-	.preview-scaled {
-		min-width: 100%;
-		max-width: none;
+	.preview > canvas {
+		width: min(var(--size), 100%);
+		background: #653f 0 0/12.5% url("data:image/svg+xml,%3Csvg viewBox='0 0 2 2' xmlns='http://www.w3.org/2000/svg'%3E%3Cpolygon points='0,0 1,0 1,2 2,2 2,1 0,1' fill='%23254f'/%3E%3C/svg%3E");
+		transition: width .2s;
+	}
+	.preview-scaled > canvas {
+		width: max(var(--size), 100%);
 		image-rendering: pixelated;
 	}
 
@@ -96,8 +97,10 @@
 	preview: 0x00
 }</textarea>
 <div id="elog"></div>
-<canvas></canvas>
-<div>(Click to zoom)</div>
+<div class="preview">
+	<canvas></canvas>
+	<div>(Click to zoom)</div>
+</div>
 <div class="info info-highlight">
 	<p>About highlights (invisible after export) in the preview:</p>
 	<ul>
@@ -297,7 +300,8 @@ TA.editor(ta);
 ta.oninput=_=>(_=cfgget())&&(
 	getAdjust = _.adjust,
 	cfgset(ctx,bufferCtx,_,true),
-	draw(ctx,bufferCtx,_.preview,true)
+	draw(ctx,bufferCtx,_.preview,true),
+	ctx.canvas.style.setProperty('--size', `${_.img * 16 / window.devicePixelRatio}px`)
 );
 (file.onchange=async _=>(
 	file.files[0]&&(_=new File([file.files[0]],'_'+file.files[0].name.replace(/\W/g,'_')),flist.push(_),await fload(_),ta.value=ta.value.replace(/_\w+/,_.name),flog.textContent=`loaded_fonts:${flist.map(x=>'\n\t'+x.name).join('')}`),
@@ -305,7 +309,8 @@ ta.oninput=_=>(_=cfgget())&&(
 ))();
 btn.onclick=_=>main();
 
-document.querySelector('canvas').addEventListener("click", e => e.target.classList.toggle("preview-scaled"));
+const previewBox = document.querySelector('.preview');
+previewBox.addEventListener("click", e => previewBox.classList.toggle("preview-scaled"));
 </script>
 </body>
 <html>
