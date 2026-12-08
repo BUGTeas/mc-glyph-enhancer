@@ -107,9 +107,9 @@
 	<ul>
 		<li><span style="color:#eb0">Gold</span>Overflow above the baseline (auto resized)</li>
 		<li><span style="color:#0eb">Cyan</span>Overflow below the baseline (auto resized)</li>
-		<li><span style="color:#f0f">Magenta</span>&lt;&lt; Both above</li>
-		<li><span style="box-shadow: 0 -1px 0 #0ff;">Top horizontal line</span>Width overflow (auto resized)</li>
-		<li><span style="box-shadow: -1px 0 0 #0ff, 1px 0 0 #0ff">&nbsp;Vertical lines&nbsp;</span>Margin visible</li>
+		<li><span style="color:#f5f">Magenta</span>&lt;&lt; Both above</li>
+		<li><span style="box-shadow: 0 -1px 0 #f5f;">Top horizontal line</span>Width overflow (auto resized)</li>
+		<li><span style="box-shadow: -1px 0 0 #dd0, 1px 0 0 #0ee">&nbsp;Vertical lines&nbsp;</span>Margin visible</li>
 	</ul>
 </div>
 <div class="info info-link">
@@ -135,7 +135,7 @@ cfgset=(ctx,bufferCtx,cfg,dbg)=>(
 	ctx.canvas.width = ctx.canvas.height = cfg.img * 16,
 	ctx.imageSmoothingQuality = bufferCtx.imageSmoothingQuality = "high",
 	ctx.imageSmoothingEnabled = ctx.mozImageSmoothingEnabled = ctx.webkitImageSmoothingEnabled = ctx.msImageSmoothingEnabled = cfg.buffer >= 0,
-	ctx.fillStyle = dbg ? '#0ff' : '#ffffff01',
+	ctx.fillStyle = '#ffffff01',
 	bufferCtx.canvas.width = bufferCtx.canvas.height = cfg.buffer == 0 ? cfg.img : Math.abs(cfg.buffer),
 	bufferCtx.fillStyle = '#fff',
 	bufferCtx.font = cfg.font.startsWith('$') ? bufferCtx.canvas.width + cfg.font.substring(1) : cfg.font,
@@ -144,7 +144,7 @@ cfgset=(ctx,bufferCtx,cfg,dbg)=>(
 draw=(ctx,bufferCtx,p,dbg)=>(
 	ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height),
 	[...Array(256)].forEach((
-		finalWidth, i,s,m, w,h, spacing, baseline, left, top,
+		x, i,s,m, w,h, spacing, baseline, finalWidth, left, top,
 		bufW = bufferCtx.canvas.width,
 		imgW = ctx.canvas.width / 16
 	) => (
@@ -158,19 +158,29 @@ draw=(ctx,bufferCtx,p,dbg)=>(
 		// Change scale if width overflows
 		bufW < w && (
 			bufferCtx.scale(bufW / (w+1), 1),
-			dbg && ctx.fillRect(i%16 * imgW, (i/16|0) * imgW, imgW, 1)
+			dbg && (
+				ctx.fillStyle = '#f5f',
+				ctx.fillRect(i%16 * imgW, (i/16|0) * imgW, imgW, 1)
+			)
 		),
-		// Left margin
+		// Width / Spacing
 		h = Math.round(m.width + spacing),
-		left = Math.max(m.actualBoundingBoxLeft, Math.min(
-				(bufW < h ? bufW - m.width : spacing) / 2,
-				Math.min(h, bufW) - m.actualBoundingBoxRight)),
-		finalWidth = Math.min(Math.max(h, left + m.actualBoundingBoxRight), bufW),
-		// Margin holders
-		finalWidth > 1 && (left > m.actualBoundingBoxLeft || w == 0) && ctx.fillRect(
-			i%16*imgW, (i/16|0)*imgW, 1, dbg?imgW/2:1),
-		Math.min(h, bufW) >= Math.max(1, left + m.actualBoundingBoxRight) && ctx.fillRect(
-			i%16*imgW + (finalWidth * imgW / bufW | 0), (i/16|0)*imgW, -1, dbg?imgW:1),
+		x = Math.max(m.actualBoundingBoxLeft, Math.min(
+				(bufW < Math.max(h,m.width) ? bufW - m.width : Math.max(0, spacing)) / 2,
+				bufW - m.actualBoundingBoxRight)),
+		finalWidth = Math.min(Math.max(h, w), bufW),
+		left = Math.max(0, Math.min(bufW - finalWidth,
+				Math.max(spacing / -2, x + m.actualBoundingBoxRight - h),
+				Math.min(0, (bufW - m.width) / 2) - m.actualBoundingBoxLeft)) | 0,
+		// Spacing holders
+		dbg && (ctx.fillStyle = '#dd0'),
+		finalWidth > 1 && (x - left > m.actualBoundingBoxLeft || w == 0) && ctx.fillRect(
+			i%16*imgW + (left * imgW / bufW | 0),
+			(i/16|0)*imgW, 1, dbg?imgW/2:1),
+		dbg && (ctx.fillStyle = '#0ee'),
+		Math.min(h, bufW) >= Math.max(1, w) && ctx.fillRect(
+			i%16*imgW + (left * imgW / bufW | 0) + (finalWidth * imgW / bufW | 0) - 1,
+			(i/16|0)*imgW, 1, dbg?imgW/2:1),
 		// Content height
 		h = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent,
 		// Overflow above the baseline
@@ -182,16 +192,10 @@ draw=(ctx,bufferCtx,p,dbg)=>(
 				// Scale
 				top = bufW / (h+1),
 				// Highlight in preview
-				dbg && (
-					dbg = bufferCtx.fillStyle,
-					bufferCtx.fillStyle = '#f0f'
-				)
+				dbg && (bufferCtx.fillStyle = '#f5f')
 			) :
 			// Highlight in preview
-			dbg && (
-				dbg = bufferCtx.fillStyle,
-				bufferCtx.fillStyle = '#eb0'
-			),
+			dbg && (bufferCtx.fillStyle = '#eb0'),
 			bufferCtx.scale(1, top),
 			top = m.actualBoundingBoxAscent
 		) : (
@@ -205,22 +209,17 @@ draw=(ctx,bufferCtx,p,dbg)=>(
 				top = (top + baseline) / (top + m.actualBoundingBoxDescent),
 				bufferCtx.scale(1, top),
 				// Highlight in preview
-				dbg && (
-					dbg = bufferCtx.fillStyle,
-					bufferCtx.fillStyle = '#0eb'
-				),
+				dbg && (bufferCtx.fillStyle = '#0eb'),
 				// Return Y coordinate for rendering
 				bufW / top - m.actualBoundingBoxDescent
 			) : bufW - baseline)
 		),
 		// Render text
-		bufferCtx.fillText(s, left, top),
-		ctx.drawImage(bufferCtx.canvas, 0, 0, finalWidth, bufW,
-			i%16*imgW, (i/16|0)*imgW, finalWidth * imgW / bufW | 0, imgW),
+		bufferCtx.fillText(s, x, top),
+		ctx.drawImage(bufferCtx.canvas, left, 0, finalWidth, bufW,
+			i%16*imgW + left * imgW / bufW | 0, (i/16|0)*imgW, finalWidth * imgW / bufW | 0, imgW),
 		// Restore preview color
-		dbg && (
-			bufferCtx.fillStyle = dbg
-		)
+		dbg && (bufferCtx.fillStyle = '#fff')
 	))
 ),
 i2p=i=>i<0?`font/default8.png`:`font/glyph_${i.toString(16).toUpperCase().padStart(2,0)}.png`,
