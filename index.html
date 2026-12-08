@@ -144,7 +144,7 @@ cfgset=(ctx,bufferCtx,cfg,dbg)=>(
 draw=(ctx,bufferCtx,p,dbg)=>(
 	ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height),
 	[...Array(256)].forEach((
-		x, i,s,m, w,h, spacing, baseline, finalWidth, left, top,
+		x, i,s,m, w,h, spacing, baseline, finalWidth, scaledWidth, left, scaledLeft, top,
 		bufW = bufferCtx.canvas.width,
 		imgW = ctx.canvas.width / 16
 	) => (
@@ -173,14 +173,14 @@ draw=(ctx,bufferCtx,p,dbg)=>(
 				Math.max(spacing / -2, x + m.actualBoundingBoxRight - h),
 				Math.min(0, (bufW - m.width) / 2) - m.actualBoundingBoxLeft)) | 0,
 		// Spacing holders
+		scaledLeft = bufW == imgW ? left : left * imgW / bufW | 0,
+		scaledWidth = bufW == imgW ? finalWidth : Math.ceil((left - scaledLeft * bufW / imgW + finalWidth) * imgW / bufW),
 		dbg && (ctx.fillStyle = '#dd0'),
 		finalWidth > 1 && (x - left > m.actualBoundingBoxLeft || w == 0) && ctx.fillRect(
-			i%16*imgW + (left * imgW / bufW | 0),
-			(i/16|0)*imgW, 1, dbg?imgW/2:1),
+			i%16*imgW + scaledLeft, (i/16|0)*imgW, 1, dbg?imgW/2:1),
 		dbg && (ctx.fillStyle = '#0ee'),
 		Math.min(h, bufW) >= Math.max(1, w) && ctx.fillRect(
-			i%16*imgW + (left * imgW / bufW | 0) + (finalWidth * imgW / bufW | 0) - 1,
-			(i/16|0)*imgW, 1, dbg?imgW/2:1),
+			i%16*imgW + scaledLeft + scaledWidth, (i/16|0)*imgW, -1, dbg?imgW/2:1),
 		// Content height
 		h = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent,
 		// Overflow above the baseline
@@ -216,8 +216,9 @@ draw=(ctx,bufferCtx,p,dbg)=>(
 		),
 		// Render text
 		bufferCtx.fillText(s, x, top),
-		ctx.drawImage(bufferCtx.canvas, left, 0, finalWidth, bufW,
-			i%16*imgW + left * imgW / bufW | 0, (i/16|0)*imgW, finalWidth * imgW / bufW | 0, imgW),
+		ctx.drawImage(bufferCtx.canvas,
+			scaledLeft * bufW / imgW, 0, scaledWidth * bufW / imgW, bufW,
+			i%16*imgW + scaledLeft, (i/16|0)*imgW, scaledWidth, imgW),
 		// Restore preview color
 		dbg && (bufferCtx.fillStyle = '#fff')
 	))
