@@ -5,7 +5,7 @@
 
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width,initial-scale=1">
-	<title>Better McbeEringi glyph_gen</title>
+	<title>Glyph Enhancer</title>
 	<meta name="description" content="mc glyph generator">
 	<link rel="icon" type="image/svg+xml" href="https://mcbeeringi.github.io/img/icon.svg">
 	<link rel="apple-touch-icon" href="https://mcbeeringi.github.io/img/icon.png">
@@ -20,6 +20,10 @@
 		tab-size: 2;
 		white-space: nowrap;
 		font-family: monospace;
+	}
+
+	.log {
+		margin: calc(4*var(--bor)) 0;
 	}
 
 	.preview {
@@ -73,15 +77,17 @@
 		text-decoration: none;
 	}
 </style>
-<h1>Better glyph_gen</h1>
-<hr>
+<div style="display:flex;align-items:center;gap:calc(4*var(--bor))">
+	<h2 style="opacity:.8">Glyph Enhancer</h2>
+	<div>v2.0.6</div>
+</div>
 <div style="display:flex;flex-wrap:wrap;align-items:center;gap:calc(2*var(--bor))">
 	<label for="file">Font file:</label>
 	<input type="file" id="file" class="zab" accept=".ttf,.ttc,.otf,.otc,.woff,.woff2">
 	<div style="flex:1"></div>
 	<button id="btn" class="button">Export</button>
 </div>
-<pre id="flog"></pre>
+<pre class="log" id="flog"></pre>
 <textarea id="ta" class="zab" spellcheck="false">// configs
 {
 	name: 'font resource pack',
@@ -97,7 +103,7 @@
 	threads: 4,// If less than or equal to 0, the main thread is used.(higher browser compatibility)
 	preview: 0x00
 }</textarea>
-<div id="elog"></div>
+<div class="log" id="elog"></div>
 <div class="preview">
 	<canvas></canvas>
 	<div>(Click to zoom)</div>
