@@ -182,9 +182,9 @@ draw=(ctx,bufferCtx,p,dbg)=>(
 			x = Math.max(m.actualBoundingBoxLeft, Math.min(
 					(bufW < Math.max(h,m.width) ? bufW - m.width : Math.max(0, spacing)) / 2,
 					bufW - m.actualBoundingBoxRight)),
-			left = Math.max(0, Math.min(bufW - finalWidth,
+			left = Math.max(0, Math.ceil(Math.min(bufW - finalWidth,
 					Math.max(spacing / -2, x + m.actualBoundingBoxRight - h),
-					Math.min(0, (bufW - h + spacing) / 2) - m.actualBoundingBoxLeft)) | 0
+					Math.min(0, (bufW - m.width) / 2) - m.actualBoundingBoxLeft)))
 		),
 		// Spacing holders
 		scaledLeft = bufW == imgW ? left : left * imgW / bufW | 0,
