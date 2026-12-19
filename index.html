@@ -80,7 +80,7 @@
 <div style="display:flex;align-items:center;gap:calc(4*var(--bor))">
 	<h2 style="opacity:.8">Glyph Enhancer</h2>
 	<div>(for MCBE)</div>
-	<div>v2.0.7</div>
+	<div>v2.0.8</div>
 </div>
 <div style="display:flex;flex-wrap:wrap;align-items:center;gap:calc(2*var(--bor))">
 	<label for="file">Font file:</label>
@@ -192,10 +192,10 @@ draw=(ctx,bufferCtx,p,dbg)=>(
 		scaledLeft = bufW == imgW ? left : left * imgW / bufW | 0,
 		scaledWidth = bufW == imgW ? finalWidth : Math.ceil((left - scaledLeft * bufW / imgW + finalWidth) * imgW / bufW),
 		dbg && (ctx.fillStyle = '#dd0'),
-		finalWidth > 1 && (x - left > m.actualBoundingBoxLeft || w == 0) && ctx.fillRect(
+		h>0 && Math.min(h+1, bufW) >= w && ctx.fillRect(
 			i%16*imgW + scaledLeft, (i/16|0)*imgW, 1, dbg?imgW/2:1),
 		dbg && (ctx.fillStyle = '#0ee'),
-		Math.min(h, bufW) >= Math.max(1, w) && ctx.fillRect(
+		h>1 && Math.min(h, bufW) >= w && ctx.fillRect(
 			i%16*imgW + scaledLeft + scaledWidth, (i/16|0)*imgW, -1, dbg?imgW/2:1),
 		// Content height
 		h = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent,
